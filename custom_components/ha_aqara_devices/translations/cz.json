@@ -156,6 +156,9 @@
         "event": {
             "face_recognition_event": {
                 "name": "Událost rozpoznání obličeje"
+            },
+            "g400_doorbell": {
+                "name": "Zvonek"
             }
         },
         "sensor": {

@@ -154,6 +154,7 @@ If updates stop, note the exact sensor name, enable integration debug logging, a
 | `Camera Hub G2H Pro` | `lumi.camera.agl001`, `lumi.camera.acn003` |
 | `Doorbell G410` | `lumi.camera.acn017`, `lumi.camera.agl006` |
 | `Doorbell G4` | `lumi.camera.agl002`, `lumi.camera.acn005` |
+| `Doorbell Camera Hub G400` (button press only, experimental) | `lumi.camera.agl013` |
 | `Hub M3` | `lumi.gateway.acn012`, `lumi.gateway.agl004` |
 | `Hub M100` | `lumi.gateway.agl008`, `lumi.gateway.agl010` |
 | `Presence Sensor FP2` | `lumi.motion.agl001` |
@@ -171,6 +172,18 @@ For the full per-device entity details, see the published bridge documentation:
 - [Supported devices reference](https://darkdragon14.github.io/aqara-rocketmq-bridge/devices/)
 
 The U200 and U200 Lite are exposed by Aqara as Matter models `aqara.matter.4447_10242` and `aqara.matter.4447_10247`, so this integration reads them through the Aqara trait API instead of the older resource API.
+
+### Doorbell Camera Hub G400 (experimental)
+
+The G400 gets one entity: a `Doorbell` event entity that fires `ring` when the button is pressed, with `press_type` set to `single` or `double`.
+
+- The press comes from Aqara's trait push (`9.Doorbell.ButtonEvent`), not the resource push the G4 and G410 use. It needs a bridge that relays trait reports (`spec_report`): `Aqara RocketMQ Bridge` 1.2.0 beta or newer.
+- The integration subscribes to that one trait at startup and unsubscribes when it unloads. If Aqara refuses the subscription, the reason is logged as an error and the entity stays unavailable.
+- If Aqara delivers the press in a message the bridge cannot parse, a bridge that relays such messages whole (capability `raw_message`) is needed; the integration then reads the press out of the relayed message and logs the message, with the account id hidden.
+- A press only rings when it is new: the bridge's replay of the last press on connect, reports older than two minutes and repeats of the same message are ignored.
+- Every report the bridge relays for a G400 is logged at `info` level with what was done with it. To see those lines, set the log level of `custom_components.ha_aqara_devices` to `info`.
+- The `Doorbell` entity is unavailable while presses cannot arrive: the bridge is not healthy, its event stream has been down for a minute, or Aqara has not accepted the button subscription (retried every two minutes). A press that does arrive makes it available again at once.
+- No camera, sensor or setting entities are created for the G400.
 
 ## Need Help?
 

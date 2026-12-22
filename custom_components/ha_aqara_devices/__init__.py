@@ -39,6 +39,7 @@ from .const import (
     FP2_MODEL,
     FP300_MODEL,
     G2H_PRO_MODELS,
+    G400_MODELS,
     G410_MODELS,
     G4_MODELS,
     G3_MODELS,
@@ -52,6 +53,7 @@ from .const import (
     U200_MODELS,
 )
 from .entity_migration import remove_obsolete_g410_entities
+from .g400 import G400PressHub, async_log_g400_trait_model
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -635,6 +637,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         cameras = [device for device in devices if device.get("model") in G3_MODELS]
         g2h_pro_cameras = [device for device in devices if device.get("model") in G2H_PRO_MODELS]
         g410_doorbells = [device for device in devices if device.get("model") in G410_MODELS]
+        g400_doorbells = [device for device in devices if device.get("model") in G400_MODELS]
         g4_doorbells = [device for device in devices if device.get("model") in G4_MODELS]
         hubs_m3 = [device for device in devices if device.get("model") in M3_MODELS]
         hubs_m100 = [device for device in devices if device.get("model") in M100_MODELS]
@@ -667,6 +670,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 cameras
                 + g2h_pro_cameras
                 + g410_doorbells
+                + g400_doorbells
                 + g4_doorbells
                 + hubs_m3
                 + hubs_m100
@@ -685,6 +689,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             not cameras
             and not g2h_pro_cameras
             and not g410_doorbells
+            and not g400_doorbells
             and not g4_doorbells
             and not hubs_m3
             and not hubs_m100
@@ -695,7 +700,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             and not u200_locks
         ):
             raise ConfigEntryNotReady(
-                "No Aqara G2H Pro, G3, G410, G4, M3, M100, M200, A100, A100 Pro, ACN002, FP2, FP300, or U200 devices found"
+                "No Aqara G2H Pro, G3, G400, G410, G4, M3, M100, M200, A100, A100 Pro, ACN002, FP2, FP300, or U200 devices found"
             )
 
     except (ConfigEntryAuthFailed, AqaraAuthError) as err:
@@ -764,11 +769,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not bridge_url or not bridge_token:
         raise ConfigEntryNotReady("Aqara bridge configuration missing. Update the integration options.")
 
+    g400_press_hub = G400PressHub()
+    if g400_doorbells:
+        _LOGGER.info(
+            "Aqara G400 doorbell(s) found: %s",
+            [f"{device.get('deviceName')} ({device.get('did')})" for device in g400_doorbells],
+        )
+        await async_log_g400_trait_model(api, {str(device.get("model")) for device in g400_doorbells})
+
     entry_data = {
         "api": api,
         "cameras": cameras,
         "g2h_pro_cameras": g2h_pro_cameras,
         "g410_doorbells": g410_doorbells,
+        "g400_doorbells": g400_doorbells,
+        "g400_press_hub": g400_press_hub,
         "g4_doorbells": g4_doorbells,
         DATA_CAMERA_CANDIDATES: camera_candidates,
         "hubs_m3": hubs_m3,
@@ -901,6 +916,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         child_resource_specs,
         child_polling_dids,
         active_subscriptions,
+        g400_doorbells=g400_doorbells,
+        g400_press_hub=g400_press_hub,
     )
 
     entry_data["bridge_manager"] = bridge_manager

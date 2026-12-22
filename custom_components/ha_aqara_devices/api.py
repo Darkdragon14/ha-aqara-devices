@@ -489,6 +489,20 @@ class AqaraApi:
         data = {"resources": subscriptions}
         return await self._open_request("config.resource.unsubscribe", data, authenticated=True)
 
+    async def subscribe_traits(self, subscriptions: list[dict[str, Any]]) -> Any:
+        return await self._open_request(
+            "spec.config.trait.subscribe",
+            {"traits": subscriptions},
+            authenticated=True,
+        )
+
+    async def unsubscribe_traits(self, subscriptions: list[dict[str, Any]]) -> Any:
+        return await self._open_request(
+            "spec.config.trait.unsubscribe",
+            {"traits": subscriptions},
+            authenticated=True,
+        )
+
     async def query_device_sub_info(self, did: str) -> Any:
         return await self._open_request("query.device.subInfo", {"did": did}, authenticated=True)
 
@@ -532,6 +546,13 @@ class AqaraApi:
 
     async def query_matter_device_config(self, dids: Iterable[str]) -> Any:
         return await self._open_request("spec.query.specdevice.config", {"dids": list(dids)}, authenticated=True)
+
+    async def query_qlink_model_config(self, models: Iterable[str]) -> Any:
+        return await self._open_request(
+            "spec.query.qlinkmodel.config",
+            {"models": list(models)[:5]},
+            authenticated=True,
+        )
 
     async def query_traits(self, traits: Iterable[dict[str, Any]]) -> Any:
         return await self._open_request("spec.query.trait", {"traits": list(traits)}, authenticated=True)

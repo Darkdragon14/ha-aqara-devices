@@ -135,6 +135,9 @@
         "event": {
             "face_recognition_event": {
                 "name": "Arcfelismerési esemény"
+            },
+            "g400_doorbell": {
+                "name": "Csengetés"
             }
         },
         "sensor": {

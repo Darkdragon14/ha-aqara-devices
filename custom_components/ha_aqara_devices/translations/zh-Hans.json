@@ -156,6 +156,9 @@
         "event": {
             "face_recognition_event": {
                 "name": "人脸识别事件"
+            },
+            "g400_doorbell": {
+                "name": "门铃响铃"
             }
         },
         "sensor": {

@@ -205,6 +205,9 @@
         "event": {
             "face_recognition_event": {
                 "name": "Événement de reconnaissance faciale"
+            },
+            "g400_doorbell": {
+                "name": "Sonnette"
             }
         },
         "sensor": {

@@ -135,6 +135,9 @@
         "event": {
             "face_recognition_event": {
                 "name": "Событие распознавания лица"
+            },
+            "g400_doorbell": {
+                "name": "Звонок в дверь"
             }
         },
         "sensor": {
