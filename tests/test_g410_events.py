@@ -87,7 +87,7 @@ def _import_test_modules():
         SensorEntity=_Entity,
         SensorStateClass=_EnumLike,
     )
-    stub("homeassistant.components.event", EventEntity=_EventEntity)
+    stub("homeassistant.components.event", EventDeviceClass=_EnumLike, EventEntity=_EventEntity)
     stub("homeassistant.config_entries", ConfigEntry=object)
     stub(
         "homeassistant.const",

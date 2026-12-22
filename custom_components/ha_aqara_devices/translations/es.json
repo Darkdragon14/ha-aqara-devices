@@ -135,6 +135,9 @@
         "event": {
             "face_recognition_event": {
                 "name": "Evento de reconocimiento facial"
+            },
+            "g400_doorbell": {
+                "name": "Timbre"
             }
         },
         "sensor": {

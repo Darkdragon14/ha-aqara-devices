@@ -135,6 +135,9 @@
         "event": {
             "face_recognition_event": {
                 "name": "Gesichtserkennungsereignis"
+            },
+            "g400_doorbell": {
+                "name": "Türklingel"
             }
         },
         "sensor": {
