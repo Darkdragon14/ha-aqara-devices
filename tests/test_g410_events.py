@@ -73,7 +73,7 @@ def _import_test_modules():
     package = stub(PACKAGE)
     package.__path__ = [str(ROOT / "custom_components" / "ha_aqara_devices")]
 
-    stub("aiohttp", ClientSession=object, ClientTimeout=object)
+    stub("aiohttp", ClientSession=object, ClientTimeout=object, ClientError=ConnectionError)
     stub("homeassistant")
     stub("homeassistant.components")
     stub(
@@ -134,6 +134,7 @@ def _import_test_modules():
             importlib.import_module(f"{PACKAGE}.sensors"),
             importlib.import_module(f"{PACKAGE}.events"),
             importlib.import_module(f"{PACKAGE}.entity_migration"),
+            importlib.import_module(f"{PACKAGE}.diagnostics"),
         )
     return modules
 
@@ -148,6 +149,7 @@ def _import_test_modules():
     sensors,
     events,
     entity_migration,
+    diagnostics,
 ) = _import_test_modules()
 
 
