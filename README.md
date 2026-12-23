@@ -138,6 +138,42 @@ The separate **People Counting** sensor (`0.60.85`) and zone statistics were not
 
 If updates stop, note the exact sensor name, enable integration debug logging, and capture at least 35 minutes with the Aqara Home app fully closed, including some entries/exits. Include integration and bridge logs covering the same period, plus FP2 firmware and integration versions. Review logs before sharing and redact credentials, tokens, and personal identifiers while keeping resource IDs and timestamps.
 
+### Investigating high message usage
+
+With a bridge that supports authenticated `GET /stats`, let it run for at least
+24 hours, then use **Download diagnostics** on the Aqara Devices config entry in
+Home Assistant. This reads the bridge once, without making an Aqara API call
+or changing subscriptions. Older bridges continue to work without the report.
+
+- Compare the change in `raw_messages` with the change in the portal's push
+  counter between two simultaneous pairs of readings. Start over if the
+  bridge restarts or a counter resets. The 30-day
+  projection extrapolates the average since bridge startup after one hour of
+  observation. The 100,000 budget is an example, not your remaining quota.
+  Downtime, retries, other clients and direct API calls can affect the comparison.
+- Devices and resources are ranked by **events**, not billed calls. A single
+  message can contain several events. Repeated values can indicate periodic
+  reporting; repeated message IDs suggest possible redelivery. Neither proves
+  duplicate billing. `requested_now: false` compares the whole bridge history
+  with this entry's current subscriptions, not Aqara's subscription registry.
+- To identify multiple FP2s **locally**, read the same bridge's `GET /stats`
+  with `Authorization: Bearer <bridge token>` before restarting it. In the
+  original `resources` array, number each distinct `subjectId` on its **first**
+  appearance, starting at 1. For example, A, A, B maps to Device 1 (A) and
+  Device 2 (B), even if Device 2 ranks first by volume in the download. Match
+  that subject ID to the Aqara device ID locally. Aliases can change after a
+  restart; repeat the mapping for each run. Never share the raw response or token.
+  For nonnumeric traits, `Resource N` means the Nth row for that device in the
+  same original array, counting numeric resources too, before sorting by volume.
+- For FP2, check the named statistics and illuminance before changing presence
+  sensors. If a statistic is unused, disable only that entity, reload the entry
+  and compare equivalent periods. No setting changes automatically.
+- Daily totals cover up to 30 UTC dates in memory. Restarting the bridge clears
+  them. After three complete days, `spike` flags yesterday if it reached 100
+  messages (or events for a resource) and doubled the previous 2–7 day average.
+  Review the download before sharing: the report omits subject IDs, credentials
+  and sensor values, but daily activity patterns can still be sensitive.
+
 ## How It Works
 
 `Aqara RocketMQ -> aqara-rocketmq-bridge -> SSE -> ha_aqara_devices -> Home Assistant`

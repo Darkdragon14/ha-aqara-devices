@@ -247,6 +247,20 @@ class AqaraBridgePushManager:
             with suppress(asyncio.CancelledError):
                 await task
 
+    async def async_message_stats(self) -> dict[str, Any] | None:
+        """Fetch the optional bridge report only when diagnostics are requested."""
+        async with self._session.get(
+            f"{self._bridge_url}/stats",
+            headers={"Authorization": f"Bearer {self._bridge_token}"},
+            timeout=ClientTimeout(total=10),
+            allow_redirects=False,
+        ) as response:
+            if response.status == 404:
+                return None
+            if response.status != 200:
+                raise ValueError("Bridge statistics unavailable")
+            return await response.json()
+
     async def _check_health(self) -> None:
         url = f"{self._bridge_url}/health"
         timeout = ClientTimeout(total=10)
