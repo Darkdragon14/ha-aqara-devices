@@ -108,6 +108,7 @@ A100_PRO_DOOR_EVENT = {
     "icon": "mdi:door",
     "inApp": "door_event",
     "api": "13.17.85",
+    "strict_value_map": True,
     "value_type": "uint8_t",
     "device_class": "enum",
     "value_map": {

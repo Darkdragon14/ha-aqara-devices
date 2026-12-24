@@ -431,12 +431,13 @@ def _face_entity(coordinator: _Coordinator):
 
 
 def _face_event_entity(coordinator: _Coordinator):
-    return event_module.AqaraG410Event(
+    return event_module.AqaraEvent(
         coordinator,
         "g410",
         "Doorbell",
         "lumi.camera.agl006",
         events.G410_FACE_RECOGNITION_EVENT,
+        "Aqara G410",
     )
 
 
@@ -485,6 +486,181 @@ class GenericChildSensorTests(unittest.TestCase):
 
         coordinator.data = {"8.0.2008": "unknown"}
         self.assertIsNone(entity.native_value)
+
+
+class LockDoorEventTests(unittest.TestCase):
+    def setUp(self):
+        self.coordinator = _Coordinator()
+        self.manager = _manager(_Coordinator())
+        self.lock = {"did": "lock", "model": "aqara.lock.agl002", "deviceName": "Front"}
+        self.entity = self.setup_lock("a100_pro", self.lock)
+        self.sensor = sensor_module.AqaraSensor(
+            self.coordinator, "lock", "Front", sensors.A100_PRO_DOOR_EVENT,
+            self.lock["model"], "Aqara A100",
+        )
+
+    def setup_lock(self, family, lock):
+        did = lock["did"]
+        coordinators = {did: self.coordinator}
+        setattr(self.manager, f"_{family}_locks", {did: lock})
+        setattr(self.manager, f"_{family}_coordinators", coordinators)
+        setattr(self.manager, f"_{family}_state", {did: {}})
+        data = {f"{family}_locks": [lock], f"{family}_coordinators": coordinators}
+        hass = SimpleNamespace(data={event_module.DOMAIN: {"entry": data}})
+        entities = []
+        asyncio.run(event_module.async_setup_entry(hass, SimpleNamespace(entry_id="entry"), entities.extend))
+        entity, = entities
+        asyncio.run(entity.async_added_to_hass())
+        return entity
+
+    @staticmethod
+    def report(value="4", msg_id="a", **fields):
+        return {"subjectId": "lock", "resourceId": "13.17.85", "value": value,
+                "msgId": msg_id, "time": 123, "statusCode": 0} | fields
+
+    def test_same_batch_preserves_repeats_and_order_but_not_redelivery(self):
+        reports = [
+            self.report(), self.report(msg_id="b"), self.report(time=124),
+            self.report("0"), self.report(),
+        ]
+        self.manager._apply_events("batch", reports)
+        for update in self.coordinator.updates:
+            self.coordinator.data = update
+            self.entity._handle_coordinator_update()
+            self.sensor._handle_coordinator_update()
+        events = self.entity._triggered_events
+        self.assertEqual([kind for kind, _ in events], ["attempted_break_in"] * 3 + ["door_opened"])
+        self.assertEqual([data["time"] for _, data in events], [123, 123, 124, 123])
+        self.assertEqual(len({data["event_id"] for _, data in events}), 4)
+        self.assertEqual(self.sensor._attr_native_value, "door_opened")
+        self.assertEqual(self.sensor._attr_unique_id, "lock_door_event")
+        self.assertIsNone(self.sensor._event_token_key)
+
+    def test_polling_snapshot_and_late_repeat_do_not_retrigger_or_revert_sensor(self):
+        self.manager._apply_events("batch", [self.report()])
+        self.entity._handle_coordinator_update()
+        self.coordinator.async_set_updated_data({"door_event": 1})
+        self.entity._handle_coordinator_update()
+        self.sensor._handle_coordinator_update()
+        self.manager._apply_events("snapshot", [self.report(msg_id="historical")])
+        self.manager._apply_events("batch", [self.report()])
+        self.assertEqual(self.coordinator.data, {"door_event": 1})
+        self.assertEqual(self.sensor._attr_native_value, "door_closed")
+        self.manager._apply_events("batch", [self.report("4", resourceId="13.88.85")])
+        self.entity._handle_coordinator_update()
+        self.assertEqual(len(self.entity._triggered_events), 1)
+        self.manager._apply_events("batch", [self.report(msg_id="new")])
+        self.entity._handle_coordinator_update()
+        self.assertEqual(len(self.entity._triggered_events), 2)
+
+    def test_multi_item_message_and_unidentified_reports(self):
+        pair = [self.report(itemIndex=0), self.report(itemIndex=1)]
+        self.manager._apply_events("batch", pair + pair)
+        for _ in range(2):
+            self.manager._apply_events("batch", [self.report(msg_id=None, time=None)])
+        self.assertEqual(len(self.coordinator.updates), 4)
+        self.assertNotIn("door_event__event_time", self.coordinator.data)
+
+    def test_large_two_lock_batch_over_http(self):
+        # Other test modules can leave a stub in place of the installed aiohttp.
+        with patch.dict(sys.modules):
+            if getattr(sys.modules.get("aiohttp"), "ClientSession", None) is object:
+                sys.modules.pop("aiohttp")
+            try:
+                from aiohttp import ClientSession, ClientTimeout, web
+                from aiohttp.test_utils import TestServer
+            except ModuleNotFoundError:
+                self.skipTest("HTTP transport test requires aiohttp")
+
+            reports = [
+                self.report(msg_id=str(i), subjectId=did, time=i + 1, attach="x" * 200)
+                for i in range(256) for did in ("lock", "other")
+            ]
+            payload = json.dumps({"type": "batch", "events": reports})
+            self.assertGreater(len(payload), 128 * 1024)
+
+            async def stream(request):
+                return web.Response(
+                    text=f"event: batch\r\ndata: {payload}\r\n\r\nevent: heartbeat\n\n",
+                    content_type="text/event-stream",
+                )
+
+            async def listen():
+                app = web.Application()
+                app.router.add_get("/events", stream)
+                async with TestServer(app) as server, ClientSession() as session:
+                    self.manager._bridge_url = str(server.make_url("/")).rstrip("/")
+                    self.manager._bridge_token = "test"
+                    self.manager._session = session
+                    self.manager._connected_event = asyncio.Event()
+                    self.manager._stop_event = asyncio.Event()
+                    self.manager._set_sse_connected = Mock()
+                    await self.manager._stream_events()
+
+            other = _Coordinator()
+            self.manager._a100_pro_locks["other"] = {"did": "other"}
+            self.manager._a100_pro_coordinators["other"] = other
+            with patch.object(push_module, "ClientTimeout", ClientTimeout):
+                asyncio.run(listen())
+            for coordinator in (self.coordinator, other):
+                self.assertEqual([u["door_event__event_time"] for u in coordinator.updates], list(range(1, 257)))
+
+    def test_chunked_sse_handles_split_utf8_and_bounds_multiline_events(self):
+        async def chunks(size):
+            for chunk in (b"data: \xc3", b"\xa9\r", b"\n\r\ndata: 2\n\n"):
+                yield chunk
+
+        async def read():
+            return [line async for line in push_module._sse_lines(SimpleNamespace(iter_chunked=chunks))]
+
+        with patch.object(push_module, "_MAX_SSE_EVENT_BYTES", 12):
+            self.assertEqual(asyncio.run(read()), ["data: é", "", "data: 2", ""])
+        with patch.object(push_module, "_MAX_SSE_EVENT_BYTES", 11):
+            with self.assertRaisesRegex(ValueError, "size limit"):
+                asyncio.run(read())
+
+    def test_invalid_values_do_not_become_open_or_consume_an_id(self):
+        for value in ("", None, "bad", -1, 6, 4.2, False):
+            self.manager._apply_events("batch", [self.report(value)])
+            self.assertIsNone(bridge_specs.coerce_spec_value(
+                sensors.A100_PRO_DOOR_EVENT, value, apply_scale=True,
+            ))
+        self.manager._apply_events("batch", [self.report(statusCode=1)])
+        self.assertEqual(self.coordinator.updates, [])
+        self.manager._apply_events("batch", [self.report()])
+        self.assertEqual(len(self.coordinator.updates), 1)
+
+    def test_models_codes_and_independent_subscriptions(self):
+        for family, model in (("a100_pro", "aqara.lock.agl002"), ("a100_pro", "aqara.lock.acn001"),
+                              ("acn002", "aqara.lock.acn002")):
+            lock = dict(self.lock, model=model, did=model)
+            self.coordinator = _Coordinator()
+            entity = self.setup_lock(family, lock)
+            self.manager._apply_events("batch", [self.report(i, subjectId=model) for i in range(6)])
+            for update in self.coordinator.updates:
+                self.coordinator.data = update
+                entity._handle_coordinator_update()
+            self.assertEqual([kind for kind, _ in entity._triggered_events], entity._attr_event_types)
+            sensor_id = f"{model}_door_event"
+            event_id = entity._attr_unique_id
+            self.assertNotEqual(sensor_id, event_id)
+            for enabled in (set(), {event_id}, {sensor_id}, {sensor_id, event_id}):
+                subscriptions = bridge_specs.build_active_subscriptions(
+                    enabled, cameras=[], g2h_pro_cameras=[], g410_doorbells=[], g4_doorbells=[],
+                    hubs_m3=[], hubs_m100=[], hubs_m200=[], presence_devices=[],
+                    a100_pro_locks=[lock] if family == "a100_pro" else [],
+                    acn002_locks=[lock] if family == "acn002" else [],
+                )
+                expected = [{"subjectId": model, "resourceIds": ["13.17.85"]}] if enabled else []
+                self.assertEqual(subscriptions, expected)
+
+    def test_event_translations_match_sensor_codes(self):
+        translations = ROOT / "custom_components" / "ha_aqara_devices" / "translations"
+        for path in translations.glob("*.json"):
+            entities = json.loads(path.read_text())["entity"]
+            door = entities["event"]["door_event"]
+            self.assertEqual(door["state_attributes"]["event_type"]["state"],
+                             entities["sensor"]["door_event"]["state"])
 
 
 class G410EventTests(unittest.TestCase):

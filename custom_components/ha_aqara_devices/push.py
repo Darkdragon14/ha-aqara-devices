@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
 from contextlib import suppress
 from datetime import timedelta
 import hashlib
@@ -35,9 +36,35 @@ from .bridge_specs import (
     spec_state_key,
 )
 from .const import FP2_MODEL, FP300_MODEL
+from .events import LOCK_DOOR_EVENT
 
 _LOGGER = logging.getLogger(__name__)
 _EVENT_DEDUP_CACHE_SIZE = 256
+_MAX_SSE_EVENT_BYTES = 8 * 1024 * 1024
+
+
+async def _sse_lines(content) -> AsyncIterator[str]:
+    """Read large bridge batches without relying on aiohttp's readline limit."""
+    line = bytearray()
+    event_size = 0
+    async for chunk in content.iter_chunked(64 * 1024):
+        start = 0
+        while start < len(chunk):
+            end = chunk.find(b"\n", start)
+            stop = end + 1 if end >= 0 else len(chunk)
+            event_size += stop - start
+            if event_size > _MAX_SSE_EVENT_BYTES:
+                raise ValueError("Aqara bridge SSE event exceeds the size limit")
+            line.extend(chunk[start:stop])
+            start = stop
+            if end >= 0:
+                text = line.decode("utf-8").rstrip("\r\n")
+                line.clear()
+                if not text:
+                    event_size = 0
+                yield text
+    if line:
+        yield line.decode("utf-8").rstrip("\r\n")
 
 
 class AqaraBridgeNotReady(RuntimeError):
@@ -361,11 +388,10 @@ class AqaraBridgePushManager:
 
             event_name: str | None = None
             data_lines: list[str] = []
-            async for raw_line in response.content:
+            async for line in _sse_lines(response.content):
                 if self._stop_event.is_set():
                     break
 
-                line = raw_line.decode("utf-8").rstrip("\r\n")
                 if not line:
                     await self._dispatch_sse_event(event_name, data_lines)
                     event_name = None
@@ -433,6 +459,8 @@ class AqaraBridgePushManager:
             spec = g410_resource_spec_map_for_model(model).get(resource_id)
         elif did in self._g4_doorbells:
             spec = G4_RESOURCE_SPEC_MAP.get(resource_id)
+        elif did in self._a100_pro_locks or did in self._acn002_locks:
+            return resource_id == LOCK_DOOR_EVENT["api"]
         else:
             return False
         return bool(spec and (spec.get("value_type") == "event" or spec.get("event_occurrence")))
@@ -573,6 +601,7 @@ class AqaraBridgePushManager:
                 A100_PRO_RESOURCE_SPEC_MAP,
                 pending_updates,
                 apply_scale=True,
+                event_payload=payload,
             )
             return
 
@@ -587,6 +616,7 @@ class AqaraBridgePushManager:
                 ACN002_RESOURCE_SPEC_MAP,
                 pending_updates,
                 apply_scale=True,
+                event_payload=payload,
             )
             return
 
@@ -655,10 +685,14 @@ class AqaraBridgePushManager:
         resource_id: str,
     ) -> int | None:
         if payload is not None:
-            msg_id = str(payload.get("msgId") or "")
+            msg_id = str(payload.get("msgId") or "").strip()
             if msg_id:
                 event_time = str(payload.get("time") or "")
-                digest = hashlib.sha256(f"{msg_id}|{event_time}|{resource_id}".encode()).digest()
+                identity = f"{msg_id}|{event_time}|{resource_id}"
+                if resource_id == LOCK_DOOR_EVENT["api"]:
+                    # A single Aqara message can contain multiple reports for one lock.
+                    identity += f"|{str(payload['value']).strip()}|{payload.get('itemIndex', 0)}"
+                digest = hashlib.sha256(identity.encode()).digest()
                 event_id = int.from_bytes(digest[:8], "big") or 1
                 seen_ids = self._seen_event_ids.setdefault((did, resource_id), {})
                 if event_id in seen_ids:
@@ -766,6 +800,8 @@ class AqaraBridgePushManager:
             pending_updates,
         )
         new_value = coerce_spec_value(spec, value, apply_scale=apply_scale)
+        if spec.get("strict_value_map") and new_value is None:
+            return
 
         is_binary_event = spec.get("value_type") == "event"
         is_event_occurrence = is_binary_event or spec.get("event_occurrence", False)

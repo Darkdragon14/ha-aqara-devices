@@ -133,6 +133,21 @@
             }
         },
         "event": {
+            "door_event": {
+                "name": "Evento porta",
+                "state_attributes": {
+                    "event_type": {
+                        "state": {
+                            "door_opened": "Porta aperta",
+                            "door_closed": "Porta chiusa",
+                            "timeout_without_closing": "Timeout senza chiusura",
+                            "knock_on_the_door": "Bussata alla porta",
+                            "attempted_break_in": "Tentativo di effrazione",
+                            "door_ajar": "Porta socchiusa"
+                        }
+                    }
+                }
+            },
             "face_recognition_event": {
                 "name": "Evento di riconoscimento facciale"
             }

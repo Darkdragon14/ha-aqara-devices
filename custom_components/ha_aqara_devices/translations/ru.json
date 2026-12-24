@@ -133,6 +133,21 @@
             }
         },
         "event": {
+            "door_event": {
+                "name": "Событие двери",
+                "state_attributes": {
+                    "event_type": {
+                        "state": {
+                            "door_opened": "Дверь открыта",
+                            "door_closed": "Дверь закрыта",
+                            "timeout_without_closing": "Тайм-аут без закрытия",
+                            "knock_on_the_door": "Стук в дверь",
+                            "attempted_break_in": "Попытка взлома",
+                            "door_ajar": "Дверь приоткрыта"
+                        }
+                    }
+                }
+            },
             "face_recognition_event": {
                 "name": "Событие распознавания лица"
             }
