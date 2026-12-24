@@ -154,6 +154,21 @@
             }
         },
         "event": {
+            "door_event": {
+                "name": "门事件",
+                "state_attributes": {
+                    "event_type": {
+                        "state": {
+                            "door_opened": "门已打开",
+                            "door_closed": "门已关闭",
+                            "timeout_without_closing": "超时未关闭",
+                            "knock_on_the_door": "敲门",
+                            "attempted_break_in": "闯入尝试",
+                            "door_ajar": "门虚掩"
+                        }
+                    }
+                }
+            },
             "face_recognition_event": {
                 "name": "人脸识别事件"
             }

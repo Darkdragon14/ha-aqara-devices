@@ -13,7 +13,7 @@ from .binary_sensors import (
     M3_BINARY_SENSORS_DEF,
 )
 from .const import EVENT_ID_SUFFIX, EVENT_TIME_SUFFIX, FP2_MODEL, FP300_MODEL, G410_MODELS
-from .events import G410_EVENTS_DEF
+from .events import G410_EVENTS_DEF, LOCK_DOOR_EVENT
 from .fp2 import FP2_BINARY_SENSORS_DEF, FP2_SENSOR_SPECS
 from .fp300 import FP300_BINARY_SENSORS_DEF, FP300_SENSOR_SPECS
 from .numbers import ALL_NUMBERS_DEF, G2H_PRO_NUMBERS_DEF, G410_NUMBERS_DEF, G4_NUMBERS_DEF, M100_NUMBERS_DEF, M200_NUMBERS_DEF, M3_NUMBERS_DEF
@@ -74,6 +74,11 @@ def _to01(value: Any) -> int:
 def coerce_spec_value(spec: dict[str, Any], value: Any, *, apply_scale: bool) -> Any:
     if value is None:
         return spec.get("default", 0)
+
+    if spec.get("strict_value_map"):
+        # A malformed door code must not fall back to 0 (door opened).
+        code = str(value).strip()
+        return int(code) if code in spec["value_map"] else None
 
     value_type = spec.get("value_type") or spec.get("type")
     if value_type in ("int", "integer", "uint8_t", "uint16_t", "uint32_t"):
@@ -192,13 +197,13 @@ M200_SUBSCRIPTION_RESOURCE_IDS = unique_api_resource_ids(M200_STATE_SPECS)
 A100_PRO_STATE_SPECS = [
     *A100_PRO_SENSORS_DEF,
 ]
-A100_PRO_RESOURCE_SPEC_MAP = build_api_spec_map(A100_PRO_STATE_SPECS)
+A100_PRO_RESOURCE_SPEC_MAP = build_api_spec_map([*A100_PRO_STATE_SPECS, LOCK_DOOR_EVENT])
 A100_PRO_SUBSCRIPTION_RESOURCE_IDS = unique_api_resource_ids(A100_PRO_STATE_SPECS)
 
 ACN002_STATE_SPECS = [
     *ACN002_SENSORS_DEF,
 ]
-ACN002_RESOURCE_SPEC_MAP = build_api_spec_map(ACN002_STATE_SPECS)
+ACN002_RESOURCE_SPEC_MAP = build_api_spec_map([*ACN002_STATE_SPECS, LOCK_DOOR_EVENT])
 ACN002_SUBSCRIPTION_RESOURCE_IDS = unique_api_resource_ids(ACN002_STATE_SPECS)
 
 
@@ -317,14 +322,14 @@ def _collect_m200_resources(enabled_unique_ids: set[str], did: str) -> list[str]
 
 def _collect_a100_pro_resources(enabled_unique_ids: set[str], did: str) -> list[str]:
     resource_ids: dict[str, None] = {}
-    for spec in A100_PRO_STATE_SPECS:
+    for spec in (*A100_PRO_STATE_SPECS, LOCK_DOOR_EVENT):
         _append_resource_if_enabled(resource_ids, enabled_unique_ids, f"{did}_{spec['inApp']}", spec)
     return list(resource_ids)
 
 
 def _collect_acn002_resources(enabled_unique_ids: set[str], did: str) -> list[str]:
     resource_ids: dict[str, None] = {}
-    for spec in ACN002_STATE_SPECS:
+    for spec in (*ACN002_STATE_SPECS, LOCK_DOOR_EVENT):
         _append_resource_if_enabled(resource_ids, enabled_unique_ids, f"{did}_{spec['inApp']}", spec)
     return list(resource_ids)
 

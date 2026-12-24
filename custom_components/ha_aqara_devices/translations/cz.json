@@ -154,6 +154,21 @@
             }
         },
         "event": {
+            "door_event": {
+                "name": "Událost dveří",
+                "state_attributes": {
+                    "event_type": {
+                        "state": {
+                            "door_opened": "Dveře otevřeny",
+                            "door_closed": "Dveře zavřeny",
+                            "timeout_without_closing": "Vypršení času bez zavření",
+                            "knock_on_the_door": "Zaklepání na dveře",
+                            "attempted_break_in": "Pokus o vloupání",
+                            "door_ajar": "Dveře pootevřené"
+                        }
+                    }
+                }
+            },
             "face_recognition_event": {
                 "name": "Událost rozpoznání obličeje"
             }

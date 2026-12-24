@@ -138,6 +138,21 @@ The separate **People Counting** sensor (`0.60.85`) and zone statistics were not
 
 If updates stop, note the exact sensor name, enable integration debug logging, and capture at least 35 minutes with the Aqara Home app fully closed, including some entries/exits. Include integration and bridge logs covering the same period, plus FP2 firmware and integration versions. Review logs before sharing and redact credentials, tokens, and personal identifiers while keeping resource IDs and timestamps.
 
+## Lock door events
+
+For A100, A100 Pro and Xingyao (ACN002), use the **Door Event** `event` entity
+for alerts. Trigger on each event and check `event_type` (for example,
+`attempted_break_in`), not just changes to that attribute. The entity exposes
+an occurrence `event_id` and the original Aqara `time` in milliseconds when
+available. The existing `sensor` still shows the latest value, including polling
+updates. Either entity can be enabled independently.
+
+Only live reports trigger events. Polling and reconnect snapshots do not replay
+alerts missed while disconnected. Update the bridge too: older bridges keep only
+the last report in each batch. The integration remembers the last 256 identified
+occurrences per lock in memory across stream reconnects, not restarts. Without a
+stable message ID, repeated deliveries cannot reliably be distinguished.
+
 ## How It Works
 
 `Aqara RocketMQ -> aqara-rocketmq-bridge -> SSE -> ha_aqara_devices -> Home Assistant`

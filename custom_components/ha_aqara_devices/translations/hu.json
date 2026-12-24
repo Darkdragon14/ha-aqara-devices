@@ -133,6 +133,21 @@
             }
         },
         "event": {
+            "door_event": {
+                "name": "Ajtó esemény",
+                "state_attributes": {
+                    "event_type": {
+                        "state": {
+                            "door_opened": "Ajtó kinyitva",
+                            "door_closed": "Ajtó becsukva",
+                            "timeout_without_closing": "Időtúllépés zárás nélkül",
+                            "knock_on_the_door": "Kopogás az ajtón",
+                            "attempted_break_in": "Betörési kísérlet",
+                            "door_ajar": "Ajtó résnyire nyitva"
+                        }
+                    }
+                }
+            },
             "face_recognition_event": {
                 "name": "Arcfelismerési esemény"
             }

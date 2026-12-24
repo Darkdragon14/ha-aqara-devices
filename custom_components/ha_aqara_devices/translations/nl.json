@@ -133,6 +133,21 @@
             }
         },
         "event": {
+            "door_event": {
+                "name": "Deurgebeurtenis",
+                "state_attributes": {
+                    "event_type": {
+                        "state": {
+                            "door_opened": "Deur geopend",
+                            "door_closed": "Deur gesloten",
+                            "timeout_without_closing": "Time-out zonder sluiten",
+                            "knock_on_the_door": "Klop op de deur",
+                            "attempted_break_in": "Inbraakpoging",
+                            "door_ajar": "Deur op een kier"
+                        }
+                    }
+                }
+            },
             "face_recognition_event": {
                 "name": "Gezichtsherkenningsgebeurtenis"
             }

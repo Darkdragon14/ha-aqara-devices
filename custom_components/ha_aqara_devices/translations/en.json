@@ -203,6 +203,21 @@
             }
         },
         "event": {
+            "door_event": {
+                "name": "Door Event",
+                "state_attributes": {
+                    "event_type": {
+                        "state": {
+                            "door_opened": "Door opened",
+                            "door_closed": "Door closed",
+                            "timeout_without_closing": "Timeout without closing",
+                            "knock_on_the_door": "Knock on the door",
+                            "attempted_break_in": "Attempted break-in",
+                            "door_ajar": "Door ajar"
+                        }
+                    }
+                }
+            },
             "face_recognition_event": {
                 "name": "Face Recognition Event"
             }
